@@ -1,10 +1,5 @@
-import {PDFDocument} from 'pdf-lib'
-import * as pdfjsLib from 'pdfjs-dist'
-
-// 配置 Worker (建议在项目入口处也配置一次)
-// 如果是在 Vite 环境下，可以使用以下方式配置：
-// pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`
+import {EncryptedPDFError, PDFDocument} from 'pdf-lib'
+import {createPdfLoadingTask} from './pdfjs.js'
 
 export class PDFHelper {
     /**
@@ -31,7 +26,7 @@ export class PDFHelper {
     static async getPdfjsInstance(file, password = '') {
         const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer()
         try {
-            const loadingTask = pdfjsLib.getDocument({
+            const loadingTask = createPdfLoadingTask({
                 data,
                 password,
                 // 允许处理损坏的 PDF
@@ -117,18 +112,24 @@ export class PDFHelper {
 
     /**
      * 6. 导出/保存 PDF (使用 pdf-lib)
-     * 可以用来脱密保存（如果提供了正确密码）或单纯另存为
+     * 注意：pdf-lib 1.17 不支持解密，加密 PDF 会直接抛错
      */
     static async exportPDF(file, password = '', fileName = 'export.pdf') {
         const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer()
 
-        // 加载
-        const pdfDoc = await PDFDocument.load(data, {
-            password,
-            ignoreEncryption: false
-        })
+        // pdf-lib 1.17 不支持解密：password 参数无效，加密文档会直接抛错
+        let pdfDoc
+        try {
+            pdfDoc = await PDFDocument.load(data, {
+                ignoreEncryption: false
+            })
+        } catch (error) {
+            if (error instanceof EncryptedPDFError || /encrypted/i.test(error?.message || '')) {
+                throw new Error('该工具暂不支持加密 PDF，请先移除密码后再试')
+            }
+            throw error
+        }
 
-        // 保存 (默认会去除加密，除非你手动设置新的加密)
         const pdfBytes = await pdfDoc.save()
         const blob = new Blob([pdfBytes], {type: 'application/pdf'})
 
@@ -145,7 +146,15 @@ export class PDFHelper {
      */
     static async removePages(file, password = '', pageIndexes = []) {
         const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer()
-        const pdfDoc = await PDFDocument.load(data, {password})
+        let pdfDoc
+        try {
+            pdfDoc = await PDFDocument.load(data, {ignoreEncryption: false})
+        } catch (error) {
+            if (error instanceof EncryptedPDFError || /encrypted/i.test(error?.message || '')) {
+                throw new Error('该工具暂不支持加密 PDF，请先移除密码后再试')
+            }
+            throw error
+        }
 
         // 降序删除，防止索引偏移
         const sortedIndices = [...pageIndexes].sort((a, b) => b - a)

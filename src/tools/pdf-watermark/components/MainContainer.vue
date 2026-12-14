@@ -122,12 +122,18 @@ const {previewPages, isGenerating: isPreviewGenerating, refresh} =
 const handleFileSelected = async (result) => {
   const {file, password} = result
 
+  // pdf-lib 不支持解密，加密 PDF 无法写入水印
+  if (password) {
+    showNotification(notification, '该工具暂不支持加密 PDF，请先移除密码后再试', 'warning')
+    return
+  }
+
   loading.value = true
-  loadingText.value = password ? '正在解密文档...' : '正在加载 PDF...'
+  loadingText.value = '正在加载 PDF...'
 
   try {
-    // 1. 验证 PDF（使用 PdfHelper 支持加密文档）
-    const pdfInstance = await PDFHelper.getPdfjsInstance(file, password || '')
+    // 1. 验证 PDF（pdf-lib 无法写入加密文档，上面已拦截）
+    const pdfInstance = await PDFHelper.getPdfjsInstance(file, '')
 
     if (pdfInstance.isEncrypted) {
       if (password) {

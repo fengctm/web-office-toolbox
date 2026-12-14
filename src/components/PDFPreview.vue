@@ -63,7 +63,7 @@
               <div :style="getPaperStyle(page, 100)" class="thumb-paper">
                 <div class="image-box">
                   <!-- PDF 渲染出来的图片或原图片 -->
-                  <img :src="page.url" class="fit-img" @load="e => onImageLoad(e, index)"/>
+                  <img :src="page.url" class="fit-img" loading="lazy" @load="e => onImageLoad(e, index)"/>
                   <!-- 骨架屏占位，如果 URL 为空时显示 -->
                   <v-skeleton-loader v-if="!page.url" class="w-100 h-100 absolute top-0 left-0"
                                      type="image"></v-skeleton-loader>
@@ -91,7 +91,7 @@
             <div :style="getPaperStyle(page, BASE_WIDTH_PX * zoom)" class="pdf-sheet">
               <div class="image-box">
                 <!-- PDF 渲染出来的图片或原图片 -->
-                <img :src="page.url" class="fit-img"/>
+                <img :src="page.url" class="fit-img" loading="lazy"/>
                 <v-skeleton-loader v-if="!page.url" class="w-100 h-100 absolute top-0 left-0"
                                    type="image"></v-skeleton-loader>
               </div>
@@ -113,10 +113,7 @@
 
 <script setup>
 import {computed, onMounted, onUnmounted, reactive, ref, watchEffect} from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
-
-// 配置 PDFJS Worker (使用您提供的版本对应的 CDN)
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`
+import {createPdfLoadingTask} from '@/utils-scripts/pdfjs.js'
 
 const props = defineProps({
   files: {type: Array, default: () => []},
@@ -224,7 +221,7 @@ watchEffect(async () => {
       if (actualFile.type === 'application/pdf' || (actualFile.name && actualFile.name.toLowerCase().endsWith('.pdf'))) {
         // --- A. 处理 PDF ---
         const arrayBuffer = await actualFile.arrayBuffer()
-        const loadingTask = pdfjsLib.getDocument({
+        const loadingTask = createPdfLoadingTask({
           data: arrayBuffer,
           password: filePassword || undefined  // 传递密码
         })

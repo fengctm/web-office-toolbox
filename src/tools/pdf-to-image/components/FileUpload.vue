@@ -73,8 +73,7 @@
 
 <script setup>
 import {ref} from 'vue'
-import {PDFDocument} from 'pdf-lib'
-import * as pdfjsLib from 'pdfjs-dist'
+import {createPdfLoadingTask} from '@/utils-scripts/pdfjs.js'
 import {handlePDFError, validateFile} from '../utils/error-handler'
 import PasswordDialog from './PasswordDialog.vue'
 
@@ -94,12 +93,6 @@ const totalPages = ref(0)
 const isEncrypted = ref(false)
 const showPasswordDialog = ref(false)
 const currentPassword = ref('')
-
-// 配置pdfjs worker（使用匹配的版本）
-if (typeof window !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-}
 
 // 工具函数：格式化文件大小
 const formatFileSize = (bytes) => {
@@ -145,7 +138,7 @@ const checkIfEncrypted = async (file) => {
     // 重新读取文件，避免ArrayBuffer被分离
     const arrayBuffer = await file.arrayBuffer()
     // 尝试用空密码加载
-    await pdfjsLib.getDocument({data: arrayBuffer, password: ''}).promise
+    await createPdfLoadingTask({data: arrayBuffer, password: ''}).promise
     return false
   } catch (e) {
     if (e.message.includes('password') || e.message.includes('encrypted')) {
@@ -178,45 +171,11 @@ const processPDFWithPassword = async (password) => {
   try {
     const arrayBuffer = await pdfFile.value.arrayBuffer()
 
-    // 优先使用pdfjs加载（带密码），它对加密PDF支持更好
-    let pdf
-    try {
-      pdf = await pdfjsLib.getDocument({
-        data: arrayBuffer,
-        password: password
-      }).promise
-    } catch (pdfjsError) {
-      // 如果pdfjs失败，尝试pdf-lib
-      console.warn('pdfjs加载失败，尝试pdf-lib:', pdfjsError.message)
-
-      try {
-        const pdfDoc = await PDFDocument.load(arrayBuffer, {
-          ignoreEncryption: true,
-          password: password
-        })
-        const pageCount = pdfDoc.getPageCount()
-
-        if (pageCount === 0) {
-          throw new Error('PDF文件不包含任何页面')
-        }
-
-        // 重新用pdfjs加载验证
-        pdf = await pdfjsLib.getDocument({
-          data: arrayBuffer,
-          password: password
-        }).promise
-
-      } catch (pdfLibError) {
-        // 如果都失败，检查是否是密码错误
-        if (pdfjsError.message.includes('password') ||
-            pdfLibError.message.includes('password') ||
-            pdfjsError.message.includes('encrypted') ||
-            pdfLibError.message.includes('encrypted')) {
-          throw new Error('密码错误，请重新输入')
-        }
-        throw pdfjsError // 抛出原始错误
-      }
-    }
+    // pdf.js 对加密 PDF 支持最好，直接使用密码加载
+    const pdf = await createPdfLoadingTask({
+      data: arrayBuffer,
+      password: password
+    }).promise
 
     // 获取总页数
     const pageCount = pdf.numPages
@@ -288,7 +247,7 @@ const processPDF = async () => {
     }
 
     // 如果未加密，使用简单方式处理
-    const pdf = await pdfjsLib.getDocument({
+    const pdf = await createPdfLoadingTask({
       data: arrayBuffer,
       password: ''
     }).promise

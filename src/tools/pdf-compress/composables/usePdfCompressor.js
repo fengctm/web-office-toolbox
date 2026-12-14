@@ -5,10 +5,7 @@
 
 import {computed, reactive} from 'vue'
 import {PDFDocument} from 'pdf-lib'
-import * as pdfjsLib from 'pdfjs-dist'
-
-// 配置 PDFJS Worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`
+import {createPdfLoadingTask} from '@/utils-scripts/pdfjs.js'
 
 export function usePdfCompressor() {
     // 响应式状态
@@ -64,7 +61,7 @@ export function usePdfCompressor() {
 
         try {
             const arrayBuffer = await state.file.arrayBuffer()
-            const loadingTask = pdfjsLib.getDocument({
+            const loadingTask = createPdfLoadingTask({
                 data: arrayBuffer,
                 password: state.password || ''
             })
@@ -91,7 +88,7 @@ export function usePdfCompressor() {
 
         try {
             const arrayBuffer = await state.file.arrayBuffer()
-            const pdfjs = await pdfjsLib.getDocument({
+            const pdfjs = await createPdfLoadingTask({
                 data: arrayBuffer,
                 password: state.password || ''
             }).promise

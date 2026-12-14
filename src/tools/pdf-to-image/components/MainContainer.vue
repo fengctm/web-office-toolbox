@@ -78,7 +78,7 @@
 </template>
 
 <script setup>
-import {onMounted, reactive, ref} from 'vue'
+import {reactive, ref} from 'vue'
 
 // 导入子组件
 import PDFSecureUpload from '@/components/PDFSecureUpload.vue'
@@ -90,7 +90,7 @@ import ExportProgressModal from './ExportProgressModal.vue'
 import NotificationSnackbar from '@/components/NotificationSnackbar.vue'
 
 // 导入依赖
-import * as pdfjsLib from 'pdfjs-dist'
+import {createPdfLoadingTask} from '@/utils-scripts/pdfjs.js'
 import JSZip from 'jszip'
 import {saveAs} from 'file-saver'
 import {
@@ -131,12 +131,6 @@ const snackbar = ref({
 
 // 子组件引用（已移除，直接使用 PDFSecureUpload）
 
-// 配置pdfjs worker（使用匹配的版本）
-if (typeof window !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-}
-
 // 性能监控器
 const perfMonitor = PerformanceMonitor
 
@@ -158,16 +152,6 @@ const checkBrowserSupportForExport = () => {
 
   return true
 }
-
-// 组件挂载时只做基本检查，不显示错误
-onMounted(() => {
-  // 延迟检查，给库加载时间
-  setTimeout(() => {
-    if (typeof pdfjsLib === 'undefined' || typeof JSZip === 'undefined') {
-      console.warn('PDF工具: 部分库正在加载中...')
-    }
-  }, 1000)
-})
 
 // 处理 PDFSecureUpload 文件选择成功
 const handleFileSelected = (result) => {
@@ -208,7 +192,7 @@ const processPDF = async () => {
     const arrayBuffer = await pdfFile.value.arrayBuffer()
 
     // 使用 PDFSecureUpload 已经验证过的密码
-    const pdf = await pdfjsLib.getDocument({
+    const pdf = await createPdfLoadingTask({
       data: arrayBuffer,
       password: pdfPassword.value || ''
     }).promise
@@ -314,7 +298,7 @@ const handleExportImages = async (config) => {
     const quality = config.quality / 3 // 转换为0-1范围
 
     // 加载PDF，使用 PDFSecureUpload 已验证的密码
-    const pdf = await pdfjsLib.getDocument({
+    const pdf = await createPdfLoadingTask({
       data: arrayBuffer,
       password: pdfPassword.value || ''
     }).promise

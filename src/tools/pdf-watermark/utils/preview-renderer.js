@@ -4,12 +4,8 @@
  * 监听水印参数变化 → pdf-lib 生成带水印 PDF → PDF.js 渲染到 Canvas → 返回图片 dataURL
  */
 import {ref, watch} from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import {openPdfDocument} from '@/utils-scripts/pdfjs.js'
 import {createWatermarkedPdfBytes} from './watermark-generator.js'
-
-// 配置 PDF.js Worker
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`
 
 /** 预览最多渲染的页数 */
 const MAX_PREVIEW_PAGES = 3
@@ -78,8 +74,7 @@ export function useWatermarkPreview(originalPdfBytes, config) {
    * 用 PDF.js 将 PDF 字节流渲染为 JPEG dataURL 数组
    */
   async function renderPdfToImages(pdfBytes) {
-    const loadingTask = pdfjsLib.getDocument({data: pdfBytes})
-    const pdf = await loadingTask.promise
+    const pdf = await openPdfDocument({data: pdfBytes})
 
     const images = []
     const pageCount = Math.min(pdf.numPages, MAX_PREVIEW_PAGES)

@@ -87,7 +87,7 @@
 
 <script setup>
 import {ref, watch} from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import {createPdfLoadingTask} from '@/utils-scripts/pdfjs.js'
 
 const props = defineProps({
   modelValue: {
@@ -136,33 +136,14 @@ const generatePreview = async () => {
   previewImage.value = ''
 
   try {
-    // 配置pdfjs worker
-    if (typeof window !== 'undefined') {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
-    }
-
     // 读取文件
     const arrayBuffer = await props.pdfFile.arrayBuffer()
 
-    // 尝试加载PDF，支持加密文件
-    let pdf
-    try {
-      pdf = await pdfjsLib.getDocument({
-        data: arrayBuffer,
-        password: props.pdfPassword || ''
-      }).promise
-    } catch (e) {
-      if (e.message.includes('password') || e.message.includes('encrypted')) {
-        console.warn('PDF已加密，尝试忽略加密访问...')
-        pdf = await pdfjsLib.getDocument({
-          data: arrayBuffer,
-          disableEncryption: true
-        }).promise
-      } else {
-        throw e
-      }
-    }
+    // 加载 PDF（密码由上传阶段验证）
+    const pdf = await createPdfLoadingTask({
+      data: arrayBuffer,
+      password: props.pdfPassword || ''
+    }).promise
 
     // 获取指定页面
     const page = await pdf.getPage(props.currentPage)
