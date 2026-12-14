@@ -9,7 +9,7 @@
         icon="mdi-laptop"
     >
       <div class="text-body-2">
-        <strong>💡 本地计算说明：</strong><br>
+        <strong>本地计算说明：</strong><br>
         • 所有图片处理和PDF生成都在您的设备本地完成<br>
         • 计算速度受本地设备性能影响（CPU/内存）<br>
         • 图片不会上传到服务器，保护您的隐私安全<br>

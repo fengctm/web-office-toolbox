@@ -12,7 +12,7 @@
       <v-window-item value="preview" class="bg-surface-variant pa-4" style="height: 80vh;">
         <!-- 主预览区域 - 使用新版PDF预览组件 -->
         <PDFPreview
-            :files="imageList.map(img => img.file)"
+            :files="previewFiles"
             :page-size="pdfConfig.pageSize"
             :margins="{
               top: pdfConfig.marginTop || 0,
@@ -250,6 +250,9 @@ const emit = defineEmits([
 ])
 
 const activeTab = ref('preview')
+
+// 缓存传给预览组件的文件列表，仅在图片列表变化时更新
+const previewFiles = computed(() => props.imageList.map(img => img.file))
 
 // 估算文件大小 - 基于实际压缩效果
 const estimatedSize = computed(() => {

@@ -16,12 +16,11 @@
       <ImageUploader
           ref="fileUploadRef"
           :multiple="true"
-          :max-files="100"
           :allow-animated="false"
           :drag-enabled="true"
           :current-file-count="imageList.length"
           upload-text="点击或拖拽图片到此处"
-          upload-subtext="支持 JPG, PNG, WEBP (可多选)"
+          upload-subtext="支持 JPG, PNG, WEBP (可多选，不限数量)"
           @files-selected="handleFilesSelected"
           @file-error="handleError"
       />
@@ -91,6 +90,9 @@ const fileUploadRef = ref(null)
 const isGenerating = ref(false)
 const performanceMonitor = ref(null)
 
+// 数量较多时的提示阈值（仅提示，不阻止添加）
+const LARGE_COUNT_WARNING_THRESHOLD = 300
+
 const pdfConfig = reactive({
   fileName: '图片转PDF',
   pageSize: 'A4',
@@ -115,29 +117,39 @@ const snackbar = ref({
   color: 'info'
 })
 
+// 释放预览图占用的 Blob URL
+const releasePreview = (item) => {
+  if (item?.preview && item.preview.startsWith('blob:')) {
+    URL.revokeObjectURL(item.preview)
+  }
+}
+
 // 处理图片添加
 const handleFilesSelected = (files) => {
+  const wasOverThreshold = imageList.value.length > LARGE_COUNT_WARNING_THRESHOLD
+
   files.forEach(file => {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      imageList.value.push({
-        id: Date.now() + Math.random(),
-        file: file,
-        preview: e.target.result,
-        name: file.name,
-        size: (file.size / 1024).toFixed(2) + ' KB'
-      })
-    }
-    reader.readAsDataURL(file)
+    imageList.value.push({
+      id: Date.now() + Math.random(),
+      file: file,
+      // 使用 Blob URL 代替 base64，数百张图片时显著降低内存占用
+      preview: URL.createObjectURL(file),
+      name: file.name,
+      size: (file.size / 1024).toFixed(2) + ' KB'
+    })
   })
 
-  showSnackbar(`成功添加 ${files.length} 张图片`, 'success')
-  console.log(imageList.value)
+  if (!wasOverThreshold && imageList.value.length > LARGE_COUNT_WARNING_THRESHOLD) {
+    showSnackbar(`图片数量较多（${imageList.value.length} 张），预览与导出可能较慢，建议分批导出`, 'warning')
+  } else {
+    showSnackbar(`成功添加 ${files.length} 张图片`, 'success')
+  }
 }
 
 // 移除图片
 const removeImage = (index) => {
-  imageList.value.splice(index, 1)
+  const [removed] = imageList.value.splice(index, 1)
+  releasePreview(removed)
   showSnackbar('图片已移除', 'info')
 }
 
@@ -302,7 +314,8 @@ const cleanupExport = () => {
 
 // 组件卸载时清理
 onUnmounted(() => {
-  // 清理图片预览数据
+  // 释放所有预览 Blob URL
+  imageList.value.forEach(releasePreview)
   imageList.value = []
 
   // 清理 Worker 管理器

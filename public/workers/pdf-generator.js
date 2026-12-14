@@ -1,5 +1,5 @@
 // PDF Generator Worker - 异步处理图片转PDF
-// 修复：默认边距改为0，支持无边距全屏显示
+// 分批协议：主线程每次发送 process-batch，本 Worker 处理完回传 batch-complete
 
 // 全局状态
 let isCancelled = false
@@ -9,9 +9,8 @@ self.onmessage = async (e) => {
     const {type, data} = e.data
 
     switch (type) {
-        case 'start':
-            isCancelled = false
-            await processImages(data)
+        case 'process-batch':
+            await processBatch(data)
             break
         case 'cancel':
             isCancelled = true
@@ -20,25 +19,20 @@ self.onmessage = async (e) => {
 }
 
 /**
- * 处理图片队列
+ * 处理一批图片
  */
-async function processImages({files, config}) {
-    console.log('开始处理图片队列...', config)
+async function processBatch({files, config, startIndex = 0, totalFiles = files.length}) {
     try {
-        // 发送初始化消息
-        self.postMessage({
-            type: 'progress',
-            data: {
-                current: 0,
-                total: files.length,
-                percentage: 0,
-                currentPage: 0,
-                message: '开始处理图片...'
-            }
-        })
-
-        // 处理每张图片
         const processedImages = []
+
+        // [修复] 使用 ?? (Nullish Coalescing) 确保显式传入 0 时有效
+        // [修复] 默认值改为 0，实现默认全屏/无白边
+        const margins = {
+            top: config.marginTop ?? 0,
+            right: config.marginRight ?? 0,
+            bottom: config.marginBottom ?? 0,
+            left: config.marginLeft ?? 0
+        }
 
         for (let i = 0; i < files.length; i++) {
             if (isCancelled) {
@@ -47,40 +41,31 @@ async function processImages({files, config}) {
             }
 
             const fileData = files[i]
+            const current = startIndex + i + 1
 
-            // 发送当前进度
+            // 发送全局进度
             self.postMessage({
                 type: 'progress',
                 data: {
-                    current: i + 1,
-                    total: files.length,
-                    percentage: Math.round(((i + 1) / files.length) * 100),
-                    currentPage: i + 1,
+                    current,
+                    total: totalFiles,
+                    percentage: Math.round((current / totalFiles) * 100),
+                    currentPage: current,
                     message: `正在处理: ${fileData.name}`
                 }
             })
 
             try {
-                // [修复] 使用 ?? (Nullish Coalescing) 确保显式传入 0 时有效
-                // [修复] 默认值改为 0，实现默认全屏/无白边
-                const margins = {
-                    top: config.marginTop ?? 0,
-                    right: config.marginRight ?? 0,
-                    bottom: config.marginBottom ?? 0,
-                    left: config.marginLeft ?? 0
-                }
-
-                // 处理单张图片
                 const processed = await processImage(
                     fileData,
                     config.pageSize,
-                    config.compressionQuality || 0.92,
+                    config.compressionQuality ?? 0.92,
                     margins
                 )
 
                 processedImages.push(processed)
 
-                // 短暂延迟，避免阻塞主线程
+                // 短暂延迟，避免阻塞
                 await new Promise(resolve => setTimeout(resolve, 10))
             } catch (error) {
                 console.warn(`图片处理失败: ${fileData.name}`, error)
@@ -89,12 +74,23 @@ async function processImages({files, config}) {
             }
         }
 
-        // 发送处理完成的消息，包含所有处理后的图片数据
+        if (isCancelled) {
+            self.postMessage({type: 'cancelled'})
+            return
+        }
+
+        // 转移结果缓冲区，避免结构化克隆复制，降低内存峰值
+        const transferables = processedImages
+            .map(img => img.arrayBuffer?.buffer)
+            .filter(Boolean)
+
         self.postMessage({
-            type: 'complete',
-            processedImages: processedImages,
-            config: config
-        })
+            type: 'batch-complete',
+            processedImages,
+            startIndex,
+            nextIndex: startIndex + files.length,
+            totalFiles
+        }, transferables)
 
     } catch (error) {
         self.postMessage({
