@@ -52,14 +52,14 @@ export const toolsConfig = [
         component: () => import('../tools/pdf-compress/index.vue')
     },
     {
-        code: 'pdf-merge',
+        code: 'pdf-assembly',
         name: 'PDF智能组装台',
-        icon: 'mdi-call-merge',
-        description: '支持多PDF文件拖拽排序、密码PDF解析，实时预览并合并下载，所有处理纯前端本地完成',
+        icon: 'mdi-file-document-multiple-outline',
+        description: '页面级 PDF 编排：在任意页后插入 PDF、图片或空白页，支持密码 PDF 解密、拖拽排序、删除、复制、旋转，保留原始文字与矢量，纯前端本地处理',
         enabled: true,
         category: 'PDF工具',
-        tags: ['PDF', '插入', '拼接', '合并', '密码'],
-        component: () => import('../tools/pdf-merge/index.vue')
+        tags: ['PDF', '页面编排', '插入', '排序', '合并', '密码', '本地处理'],
+        component: () => import('../tools/pdf-assembly/index.vue')
     },
     // 其他工具
     {
