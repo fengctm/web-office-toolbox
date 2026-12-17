@@ -80,13 +80,24 @@ async function loadQpdf() {
     return modulePromise
 }
 
-async function runDecrypt(bytes, password) {
-    const qpdf = await loadQpdf()
+export function isQpdfSuccessCode(code) {
+    return code === 0 || code === 3
+}
+
+/**
+ * 使用已初始化的 qpdf-wasm 实例执行解密（可被单元测试直接复用）
+ * @param {object} qpdf
+ * @param {Uint8Array|ArrayBuffer} bytes
+ * @param {string} [password]
+ * @returns {Promise<Uint8Array>}
+ */
+export async function decryptPdfWithModule(qpdf, bytes, password = '') {
+    const input = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
     const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
     const inputName = `in-${nonce}.pdf`
     const outputName = `out-${nonce}.pdf`
 
-    qpdf.FS.writeFile(inputName, bytes)
+    qpdf.FS.writeFile(inputName, input)
 
     try {
         const args = ['--decrypt']
@@ -100,7 +111,12 @@ async function runDecrypt(bytes, password) {
             code = error?.status ?? 1
         }
 
-        if (code !== 0) {
+        if (!isQpdfSuccessCode(code)) {
+            console.error('[pdf-assembly] qpdf 解密失败:', {
+                exitCode: code,
+                hasPassword: Boolean(password),
+                inputBytes: input.byteLength
+            })
             throw new Error(
                 password
                     ? 'PDF 密码错误，或文件已损坏'
@@ -108,7 +124,26 @@ async function runDecrypt(bytes, password) {
             )
         }
 
-        const output = qpdf.FS.readFile(outputName)
+        if (code === 3) {
+            console.warn('[pdf-assembly] qpdf 解密完成但存在非致命警告 (exitCode=3)')
+        }
+
+        let output
+        try {
+            output = qpdf.FS.readFile(outputName)
+        } catch (error) {
+            console.error('[pdf-assembly] 读取 qpdf 输出文件失败:', {
+                exitCode: code,
+                error
+            })
+            throw new Error('PDF 处理失败，未生成有效文件')
+        }
+
+        if (!output || output.length === 0) {
+            console.error('[pdf-assembly] qpdf 生成了空文件:', {exitCode: code})
+            throw new Error('PDF 处理失败，未生成有效文件')
+        }
+
         // 复制一份，避免后续调用复用 wasm 内存
         return new Uint8Array(output)
     } finally {
@@ -123,6 +158,11 @@ async function runDecrypt(bytes, password) {
             // ignore
         }
     }
+}
+
+async function runDecrypt(bytes, password) {
+    const qpdf = await loadQpdf()
+    return decryptPdfWithModule(qpdf, bytes, password)
 }
 
 /**

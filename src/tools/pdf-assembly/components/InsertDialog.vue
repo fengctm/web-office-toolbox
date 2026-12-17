@@ -420,6 +420,7 @@ async function handleFiles(files) {
                     item.error = ''
                     item.passwordError = ''
                 } else {
+                    console.error('[pdf-assembly] 插入列表解析 PDF 失败:', item.name, error)
                     item.status = 'error'
                     item.error = error.message
                 }
@@ -462,6 +463,7 @@ async function unlockPdfItem(item) {
         item.status = 'ready'
         item.password = ''
     } catch (error) {
+        console.error('[pdf-assembly] 解锁插入 PDF 失败:', item.name, error)
         item.passwordError = error?.message || 'PDF 解锁失败'
     } finally {
         item.unlocking = false
@@ -561,6 +563,7 @@ async function confirmInsert() {
         for (const item of queue.value) releaseItem(item)
         queue.value = []
     } catch (error) {
+        console.error('[pdf-assembly] 确认插入失败:', error)
         queueError.value = error?.message || '插入失败'
     } finally {
         loadingInsert.value = false

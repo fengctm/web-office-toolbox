@@ -199,6 +199,7 @@ async function handleMainPdf(result) {
       notify(password ? 'PDF 已解密并加载' : 'PDF 已加载', 'success')
     }
   } catch (error) {
+    console.error('[pdf-assembly] 主 PDF 加载失败:', error)
     notify(error?.message || 'PDF 加载失败', 'error', 6000)
   }
 }
@@ -209,6 +210,7 @@ async function handleInsert(payload) {
     notify(`已插入 ${count} 页`, 'success')
     return count
   } catch (error) {
+    console.error('[pdf-assembly] 插入内容失败:', error)
     notify(error?.message || '插入失败', 'error', 6000)
     throw error
   }
@@ -266,6 +268,7 @@ async function handleExport() {
       notify('已取消导出', 'info')
       return
     }
+    console.error('[pdf-assembly] 导出 PDF 失败:', error)
     exportError.value = error?.message || '导出失败'
     notify(error?.message || '导出失败', 'error', 6000)
   }

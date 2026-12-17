@@ -207,7 +207,9 @@ const handleDragLeave = () => {
 const handleDrop = (e) => {
   isDragging.value = false
   const file = e.dataTransfer.files[0]
-  if (file?.type === 'application/pdf') processFile(file)
+  if (file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''))) {
+    processFile(file)
+  }
 }
 
 const handlePasswordInput = () => {
@@ -230,6 +232,7 @@ const processFile = async (file) => {
     if (isEncrypted) state.isLocked = true
     else finishSelection('')
   } catch (err) {
+    console.error('[PDFSecureUpload] 解析 PDF 失败:', err)
     state.error = '非法的 PDF 文件'
     reset()
   } finally {
@@ -248,6 +251,7 @@ const validatePassword = async () => {
       triggerShake()
     }
   } catch (err) {
+    console.error('[PDFSecureUpload] 验证密码出错:', err)
     state.error = '验证出错'
     triggerShake()
   } finally {
