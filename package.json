@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/pdf-assembly-utils.test.js tests/pdf-assembly-engine.test.js tests/pdf-assembly-qpdf.test.js"
+    "test": "node --test tests/pdf-assembly-utils.test.js tests/pdf-assembly-engine.test.js tests/pdf-assembly-qpdf.test.js tests/pdf-split.test.js"
   },
   "dependencies": {
     "@codemirror/lang-xml": "^6.1.0",

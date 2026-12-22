@@ -61,6 +61,16 @@ export const toolsConfig = [
         tags: ['PDF', '页面编排', '插入', '排序', '合并', '密码', '本地处理'],
         component: () => import('../tools/pdf-assembly/index.vue')
     },
+    {
+        code: 'pdf-split',
+        name: 'PDF拆分工具',
+        icon: 'mdi-content-cut',
+        description: '上传 PDF 后勾选需要的页面，导出为一份新的 PDF；支持密码 PDF，保留文字与矢量，纯前端本地处理',
+        enabled: true,
+        category: 'PDF工具',
+        tags: ['PDF', '拆分', '提取', '页面', '密码', '本地处理'],
+        component: () => import('../tools/pdf-split/index.vue')
+    },
     // 其他工具
     {
         code: 'markdown-to-word',
