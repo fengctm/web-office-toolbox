@@ -258,7 +258,7 @@ const exportToPdf = async () => {
           cleanupExport()
         })
         .onError((errorMessage, error) => {
-          console.error('导出错误:', error)
+          console.error('导出错误:', error ?? errorMessage)
           showSnackbar('导出失败: ' + errorMessage, 'error')
           cleanupExport()
         })

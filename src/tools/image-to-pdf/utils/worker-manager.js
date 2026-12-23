@@ -38,7 +38,7 @@ export class PDFWorkerManager {
                     this.callbacks.onProgress?.(data)
                     break
                 case 'batch-complete':
-                    this.handleBatchComplete(data)
+                    this.handleBatchComplete(e.data)
                     break
                 case 'error':
                     this.callbacks.onError?.(message || '未知错误', error)
@@ -147,7 +147,7 @@ export class PDFWorkerManager {
     /**
      * 单批处理完成，累积结果并继续下一批
      */
-    handleBatchComplete(data) {
+    handleBatchComplete({processedImages, nextIndex}) {
         this.awaitingBatch = false
 
         if (this.cancelled) {
@@ -155,19 +155,14 @@ export class PDFWorkerManager {
             return
         }
 
-        if (!data) {
+        if (!Array.isArray(processedImages) || !Number.isInteger(nextIndex) || nextIndex <= this.nextIndex) {
             this.callbacks.onError?.('Worker 返回数据异常', null)
             this.cleanup()
             return
         }
 
-        if (Array.isArray(data.processedImages) && data.processedImages.length > 0) {
-            this.processedImages.push(...data.processedImages)
-        }
-
-        this.nextIndex = typeof data.nextIndex === 'number'
-            ? data.nextIndex
-            : (data.startIndex || 0) + BATCH_SIZE
+        this.processedImages.push(...processedImages)
+        this.nextIndex = nextIndex
 
         this.sendNextBatch()
     }
